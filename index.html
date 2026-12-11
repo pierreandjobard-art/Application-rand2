@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2e7d32">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Mes Randonnées</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    :root {
+      --green: #2e7d32;
+      --green-dark: #1b5e20;
+      --bg: #f1f5f1;
+      --card: #ffffff;
+      --text: #1c2b1c;
+      --muted: #6b7d6b;
+      --danger: #b3261e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      padding: max(12px, env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 1.4rem; color: var(--green-dark); }
+    .total {
+      background: var(--green);
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      white-space: nowrap;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .card h2 { font-size: 1rem; margin-bottom: 12px; color: var(--green-dark); }
+    .big-btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      background: var(--green);
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 16px;
+      cursor: pointer;
+    }
+    .big-btn.stop { background: var(--danger); }
+    .tracking-stats {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat {
+      flex: 1;
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat .value { font-size: 1.5rem; font-weight: 800; color: var(--green-dark); }
+    .stat .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 10px; line-height: 1.4; }
+    .error { font-size: 0.85rem; color: var(--danger); margin-top: 10px; }
+    form .row { display: flex; gap: 10px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
+    input {
+      width: 100%;
+      font-size: 1rem;
+      padding: 10px;
+      border: 1px solid #cfd8cf;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+    }
+    .add-btn {
+      margin-top: 14px;
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      background: var(--green);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 12px;
+      cursor: pointer;
+    }
+    ul.hikes { list-style: none; }
+    ul.hikes li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #e5ece5;
+    }
+    ul.hikes li:last-child { border-bottom: none; }
+    .hike-date { flex: 1; font-weight: 600; }
+    .hike-meta { font-size: 0.8rem; color: var(--muted); }
+    .hike-km { font-weight: 800; color: var(--green-dark); white-space: nowrap; }
+    .delete {
+      border: none;
+      background: none;
+      color: var(--danger);
+      font-size: 1.2rem;
+      cursor: pointer;
+      padding: 4px 8px;
+      line-height: 1;
+    }
+    .empty { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🥾 Mes Randonnées</h1>
+    <div class="total" id="total">0,0 km</div>
+  </header>
+
+  <section class="card">
+    <h2>Randonnée en cours</h2>
+    <div id="tracking-view" hidden>
+      <div class="tracking-stats">
+        <div class="stat">
+          <div class="value" id="live-km">0,00</div>
+          <div class="label">km</div>
+        </div>
+        <div class="stat">
+          <div class="value" id="live-time">0:00</div>
+          <div class="label">durée</div>
+        </div>
+      </div>
+      <button class="big-btn stop" id="stop-btn">Terminer et enregistrer</button>
+    </div>
+    <div id="idle-view">
+      <button class="big-btn" id="start-btn">▶ Démarrer la randonnée</button>
+      <p class="hint">Suit votre position avec le GPS et enregistre la distance parcourue. Gardez l'écran ouvert pendant la marche, ou saisissez la distance à la main ci-dessous.</p>
+      <p class="error" id="gps-error" hidden></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Ajouter à la main</h2>
+    <form id="manual-form">
+      <div class="row">
+        <div style="flex:1.4">
+          <label for="date">Date</label>
+          <input type="date" id="date" required>
+        </div>
+        <div style="flex:1">
+          <label for="km">Distance (km)</label>
+          <input type="number" id="km" inputmode="decimal" step="0.1" min="0" placeholder="12,5" required>
+        </div>
+      </div>
+      <button type="submit" class="add-btn">Ajouter</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Historique</h2>
+    <ul class="hikes" id="list"></ul>
+    <p class="empty" id="empty" hidden>Aucune randonnée enregistrée.</p>
+  </section>
+
+  <script>
+    const STORE_KEY = 'hikes';
+    const fmt = n => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+
+    const $ = id => document.getElementById(id);
+
+    function loadHikes() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+      catch { return []; }
+    }
+    function saveHikes(hikes) {
+      localStorage.setItem(STORE_KEY, JSON.stringify(hikes));
+    }
+
+    function todayStr() {
+      const d = new Date();
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    }
+
+    function formatDate(iso) {
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function render() {
+      const hikes = loadHikes().slice().sort((a, b) => b.date.localeCompare(a.date));
+      const total = hikes.reduce((s, h) => s + h.km, 0);
+      $('total').textContent = `${fmt(total)} km`;
+
+      const list = $('list');
+      list.innerHTML = '';
+      hikes.forEach((h, i) => {
+        const li = document.createElement('li');
+        const date = document.createElement('div');
+        date.className = 'hike-date';
+        date.textContent = formatDate(h.date);
+        const meta = document.createElement('div');
+        meta.className = 'hike-meta';
+        meta.textContent = h.minutes ? `(${Math.floor(h.minutes / 60)} h ${String(Math.round(h.minutes % 60)).padStart(2, '0')})` : '';
+        date.appendChild(meta);
+        const km = document.createElement('div');
+        km.className = 'hike-km';
+        km.textContent = `${fmt(h.km)} km`;
+        const del = document.createElement('button');
+        del.className = 'delete';
+        del.textContent = '✕';
+        del.setAttribute('aria-label', 'Supprimer');
+        del.addEventListener('click', () => {
+          if (confirm(`Supprimer la randonnée du ${formatDate(h.date)} ?`)) {
+            const all = loadHikes();
+            all.splice(loadHikes().findIndex(x => x.date === h.date && x.km === h.km), 1);
+            saveHikes(all);
+            render();
+          }
+        });
+        li.append(date, km, del);
+        list.appendChild(li);
+      });
+      $('empty').hidden = hikes.length > 0;
+    }
+
+    $('date').value = todayStr();
+
+    $('manual-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const km = parseFloat($('km').value.replace(',', '.'));
+      if (!isFinite(km) || km <= 0) return;
+      const hikes = loadHikes();
+      hikes.push({ date: $('date').value || todayStr(), km: Math.round(km * 100) / 100, minutes: null });
+      saveHikes(hikes);
+      $('km').value = '';
+      render();
+    });
+
+    // Suivi GPS
+    let watchId = null;
+    let lastPoint = null;
+    let meters = 0;
+    let startedAt = null;
+    let tickTimer = null;
+
+    function haversine(a, b) {
+      const R = 6371000;
+      const toRad = x => x * Math.PI / 180;
+      const dLat = toRad(b.lat - a.lat);
+      const dLon = toRad(b.lon - a.lon);
+      const s = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(s));
+    }
+
+    function fmtTime(ms) {
+      const total = Math.floor(ms / 1000);
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      return h > 0
+        ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+        : `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateLive() {
+      $('live-km').textContent = (meters / 1000).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      $('live-time').textContent = fmtTime(Date.now() - startedAt);
+    }
+
+    function gpsError(msg) {
+      const el = $('gps-error');
+      el.textContent = msg;
+      el.hidden = false;
+    }
+
+    $('start-btn').addEventListener('click', () => {
+      if (!('geolocation' in navigator)) {
+        gpsError("Le GPS n'est pas disponible sur cet appareil ou navigateur.");
+        return;
+      }
+      $('gps-error').hidden = true;
+      $('idle-view').hidden = true;
+      $('tracking-view').hidden = false;
+      meters = 0;
+      lastPoint = null;
+      startedAt = Date.now();
+      updateLive();
+      tickTimer = setInterval(updateLive, 1000);
+      watchId = navigator.geolocation.watchPosition(pos => {
+        if (pos.coords.accuracy > 50) return;
+        const point = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        if (lastPoint) meters += haversine(lastPoint, point);
+        lastPoint = point;
+        updateLive();
+      }, err => {
+        if (err.code === err.PERMISSION_DENIED) gpsError("Accès au GPS refusé. Autorisez la localisation pour suivre la randonnée.");
+        else gpsError("Signal GPS indisponible pour le moment.");
+      }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+    });
+
+    $('stop-btn').addEventListener('click', () => {
+      navigator.geolocation.clearWatch(watchId);
+      clearInterval(tickTimer);
+      const km = Math.round((meters / 1000) * 100) / 100;
+      const minutes = Math.round((Date.now() - startedAt) / 60000);
+      $('tracking-view').hidden = true;
+      $('idle-view').hidden = false;
+      if (km > 0) {
+        const hikes = loadHikes();
+        hikes.push({ date: todayStr(), km, minutes });
+        saveHikes(hikes);
+        render();
+      } else {
+        gpsError("Aucun déplacement enregistré (distance nulle). Rien n'a été ajouté.");
+      }
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+
+    render();
+  </script>
+</body>
+</html>
